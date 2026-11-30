@@ -10,6 +10,17 @@ import numpy as np
 import pandas as pd
 
 
+# The Hub repo (Yale-LILY/dart) only has a loading script, which datasets>=4 refuses to run.
+# Its auto-converted Parquet branch holds the same rows. Loading the files directly works on
+# both old and new datasets versions.
+DART_PARQUET_URL = "hf://datasets/Yale-LILY/dart@refs%2Fconvert%2Fparquet/default/{split}/*.parquet"
+
+
+def load_dart():
+    return load_dataset("parquet", data_files={
+        split: DART_PARQUET_URL.format(split=split) for split in ("train", "validation", "test")})
+
+
 class DartDataset(NlgDatasetBase):
     def __init__(self, tokenizer: AutoTokenizer, split="train", use_cache=True, **kwargs):
         path = "dart"
@@ -38,15 +49,15 @@ class DartDataset(NlgDatasetBase):
             prefix, split, *seed_id = self.split.split("-")
             assert prefix == "train"
             assert len(seed_id) == 0
-            data = load_dataset(self.path)["train"]
+            data = load_dart()["train"]
             return data.train_test_split(test_size=0.2, seed=self.shuffle_seeds[0])[{"train": "train", "val": "test"}[split]]
         else:
-            return load_dataset(self.path)[{"train": "train", "val": "validation"}[self.split]]
+            return load_dart()[{"train": "train", "val": "validation"}[self.split]]
 
     def load_df(self):
         if self.df is None:
             split = {"train": "train", "val": "validation", "test": "test"}[self.split]
-            data = load_dataset(self.path)[split]
+            data = load_dart()[split]
             df = pd.DataFrame(data)
             df = pd.concat([df["tripleset"], df['annotations'].apply(pd.Series)], axis=1)
 
